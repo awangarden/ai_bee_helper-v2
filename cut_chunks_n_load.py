@@ -1,4 +1,5 @@
 import os
+import sys
 
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
@@ -29,7 +30,8 @@ def chunks_from_folder_files(path: str = "docs/txt"):
                 {"text": chunk, "source": filename, "chunk_id": f"{filename}_{i}"}
             )
     return all_chunks
-    
+
+
 all_chunks = chunks_from_folder_files()
 
 embedder = SentenceTransformer("intfloat/multilingual-e5-large")
@@ -39,8 +41,15 @@ qdrant = QdrantClient(url="http://localhost:6333")
 
 COLLECTION = "bee_knowledge"
 vector_size = embedder.get_embedding_dimension()
-
-if input("Если вы запускаете это в первый раз и ещё не создали коллекцию, то напишите \"0\": ") == "0":
+if vector_size is None:
+    print("Vector-size не найден.")
+    sys.exit()
+if (
+    input(
+        'Если вы запускаете это в первый раз и ещё не создали коллекцию, то напишите "0": '
+    )
+    == "0"
+):
     qdrant.recreate_collection(
         collection_name=COLLECTION,
         vectors_config=VectorParams(size=vector_size, distance=Distance.COSINE),
@@ -53,7 +62,7 @@ points = [
     PointStruct(
         id=i,
         vector=embeddings[i].tolist(),
-        payload={"text": all_chunks[i]["text"], "source": all_chunks[i]["source"]}
+        payload={"text": all_chunks[i]["text"], "source": all_chunks[i]["source"]},
     )
     for i in range(len(all_chunks))
 ]
